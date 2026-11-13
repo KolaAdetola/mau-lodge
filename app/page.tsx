@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import { Addons } from "@/components/home/Addons";
 import { FinalCta } from "@/components/home/FinalCta";
 import { Footer } from "@/components/home/Footer";
 import { Gallery } from "@/components/home/Gallery";
 import { Hero } from "@/components/home/Hero";
 import { Included } from "@/components/home/Included";
+import { JsonLd } from "@/components/home/JsonLd";
 import { Location } from "@/components/home/Location";
 import { Nav } from "@/components/home/Nav";
 import { RoomsSection } from "@/components/home/RoomsSection";
@@ -18,6 +20,8 @@ import { getHomeData } from "@/lib/data";
 // Bed availability is kept live in the browser on top of that.
 export const revalidate = 60;
 
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
 export default async function HomePage() {
   const data = await getHomeData();
   const bookingsOpen = data.session?.bookings_open ?? false;
@@ -25,6 +29,7 @@ export default async function HomePage() {
 
   return (
     <AvailabilityProvider initial={data.availability} hasInitial={data.state === "ok"}>
+      <JsonLd contact={data.contact} />
       <Nav />
       <main>
         <Hero bookingsOpen={bookingsOpen} banner={data.banner} />
