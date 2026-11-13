@@ -53,12 +53,20 @@ export type Plan = "semester" | "year";
 /** Price in kobo for each plan the caretaker has set. */
 export type PlanPrices = Partial<Record<Plan, number>>;
 
+export type Placement = "gallery" | "hero" | "room";
+
 export type GalleryItem = {
   id: string;
   url: string;
   caption: string | null;
   sort: number;
+  /** Where the photo shows: the homepage gallery, the hero carousel, or a room type's card. */
+  placement: Placement;
+  room_type_id: number | null;
 };
+
+/** A photo ready to render, whether uploaded or bundled with the site. */
+export type Photo = { src: string; alt: string; caption: string | null };
 
 /** Optional `content` row with key "location": extra facts for the location card. */
 export type LocationContent = { to_campus?: string; shuttle?: string };

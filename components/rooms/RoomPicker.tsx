@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { gsap } from "@/lib/gsap";
 import { PlanPrice } from "@/components/ui/PlanPrice";
-import type { PlanPrices, RoomType } from "@/lib/types";
+import type { Photo, PlanPrices, RoomType } from "@/lib/types";
+import { TypePhotos } from "./TypePhotos";
 import { useAvailabilityContext } from "./AvailabilityProvider";
 import { RoomCard } from "./RoomCard";
 import { RoomTabs } from "./RoomTabs";
@@ -38,11 +38,13 @@ function Notice({ tone = "info", children }: { tone?: "info" | "warn"; children:
 export function RoomPicker({
   roomTypes,
   roomPrices,
+  roomPhotos,
   sessionName,
   semester,
   renewalUntil,
   bookingsOpen,
 }: {
+  roomPhotos: Record<number, Photo[]>;
   roomTypes: RoomType[];
   roomPrices: Record<number, PlanPrices>;
   sessionName: string | null;
@@ -71,6 +73,11 @@ export function RoomPicker({
   );
   const free = typeRooms.reduce((sum, r) => sum + Math.max(0, Number(r.spaces_left)), 0);
   const prices = type ? roomPrices[type.id] : undefined;
+  // Uploaded photos for this room type, or the bundled one until the caretaker adds some.
+  const typePhotos: Photo[] =
+    type && roomPhotos[type.id]?.length
+      ? roomPhotos[type.id]
+      : [{ src: TYPE_IMAGE[type?.capacity ?? 4] ?? "/images/bedroom.jpg", alt: "Inside Mau Lodge", caption: null }];
   const hasReserved = typeRooms.some((r) => (r.reserved_beds ?? []).length > 0);
   const renewalDate = renewalUntil
     ? new Date(renewalUntil).toLocaleDateString("en-NG", { day: "numeric", month: "long", timeZone: "Africa/Lagos" })
@@ -145,13 +152,7 @@ export function RoomPicker({
         <article className="relative flex flex-col overflow-hidden rounded-[28px] bg-night text-white min-[901px]:min-h-[520px]">
           <div className="relative h-[200px] overflow-hidden min-[901px]:h-[280px]">
             <div ref={imgRef} className="absolute inset-0">
-              <Image
-                src={TYPE_IMAGE[type.capacity] ?? "/images/bedroom.jpg"}
-                alt="Inside Mau Lodge"
-                fill
-                sizes="(max-width: 900px) 100vw, 540px"
-                className="object-cover"
-              />
+              <TypePhotos key={type.id} photos={typePhotos} label={type.name} />
             </div>
           </div>
           <div ref={bodyRef} className="flex flex-1 flex-col gap-2 p-7">

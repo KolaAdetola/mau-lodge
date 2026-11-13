@@ -32,11 +32,12 @@ export default async function HomePage() {
       <JsonLd contact={data.contact} />
       <Nav />
       <main>
-        <Hero bookingsOpen={bookingsOpen} banner={data.banner} />
+        <Hero bookingsOpen={bookingsOpen} banner={data.banner} photos={data.heroPhotos} />
         <Ticker />
         <RoomsSection
           roomTypes={data.roomTypes}
           roomPrices={data.roomPrices}
+          roomPhotos={data.roomPhotos}
           sessionName={data.session?.name ?? null}
           semester={semester}
           renewalUntil={data.session?.renewal_open_until ?? null}

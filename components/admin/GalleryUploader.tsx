@@ -11,9 +11,10 @@ const TYPES = ["image/jpeg", "image/png", "image/webp"];
  * Uploads a photo straight from the caretaker's phone to the "gallery" storage
  * bucket (as him, so storage rules apply), then adds it to the gallery list.
  */
-export function GalleryUploader() {
+export function GalleryUploader({ roomTypes }: { roomTypes: { id: number; name: string }[] }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [caption, setCaption] = useState("");
+  const [where, setWhere] = useState("hero");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -42,17 +43,31 @@ export function GalleryUploader() {
     }
 
     const url = db.storage.from("gallery").getPublicUrl(path).data.publicUrl;
-    const result = await addGalleryItem(url, caption);
+    const result = await addGalleryItem(url, caption, where);
     setBusy(false);
-    if (result && !result.ok) return setMessage({ ok: false, text: result.message });
+    if (result && !result.ok) {
+      // Don't leave an orphan file behind if the photo couldn't be listed.
+      await db.storage.from("gallery").remove([path]);
+      return setMessage({ ok: false, text: result.message });
+    }
 
     setCaption("");
     if (fileRef.current) fileRef.current.value = "";
-    setMessage({ ok: true, text: "Photo added to the gallery." });
+    setMessage({ ok: true, text: "Photo added. It shows on the website within a minute." });
   };
 
   return (
     <div className="flex flex-col gap-3.5">
+      <div>
+        <label htmlFor="gallery-where" className="a-label">Where should it show?</label>
+        <select id="gallery-where" value={where} onChange={(e) => setWhere(e.target.value)} className="a-input">
+          <option value="hero">Top of the homepage (large sliding photos)</option>
+          {roomTypes.map((t) => (
+            <option key={t.id} value={`room:${t.id}`}>{t.name} card</option>
+          ))}
+          <option value="gallery">“Have a look around” gallery</option>
+        </select>
+      </div>
       <div>
         <label htmlFor="gallery-file" className="a-label">Photo</label>
         <input id="gallery-file" ref={fileRef} type="file" accept={TYPES.join(",")} className="a-input !py-2.5" />
@@ -60,7 +75,8 @@ export function GalleryUploader() {
       </div>
       <div>
         <label htmlFor="gallery-caption" className="a-label">Caption <span className="font-normal text-muted">(optional)</span></label>
-        <input id="gallery-caption" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="e.g. Bedroom" className="a-input" />
+        <input id="gallery-caption" value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={where === "hero" ? 16 : 40} placeholder="e.g. Bedroom" className="a-input" />
+        {where === "hero" && <p className="a-muted m-0 mt-1.5">For top-of-page photos, keep it to one or two words. It becomes the label under the photo.</p>}
       </div>
       <div>
         <button type="button" onClick={upload} disabled={busy} className="a-btn a-btn-primary">

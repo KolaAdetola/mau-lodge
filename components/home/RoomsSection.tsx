@@ -1,16 +1,18 @@
 import { RoomPicker } from "@/components/rooms/RoomPicker";
 import { RevealHeading } from "@/components/ui/RevealHeading";
-import type { PlanPrices, RoomType } from "@/lib/types";
+import type { Photo, PlanPrices, RoomType } from "@/lib/types";
 
 export function RoomsSection({
   roomTypes,
   roomPrices,
+  roomPhotos,
   sessionName,
   semester,
   renewalUntil,
   bookingsOpen,
   holdMinutes,
 }: {
+  roomPhotos: Record<number, Photo[]>;
   roomTypes: RoomType[];
   roomPrices: Record<number, PlanPrices>;
   sessionName: string | null;
@@ -30,6 +32,7 @@ export function RoomsSection({
         <RoomPicker
           roomTypes={roomTypes}
           roomPrices={roomPrices}
+          roomPhotos={roomPhotos}
           sessionName={sessionName}
           semester={semester}
           renewalUntil={renewalUntil}

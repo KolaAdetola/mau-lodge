@@ -293,12 +293,27 @@ export async function saveLocation(_: ActionState, fd: FormData) {
 }
 
 // ---------------------------------------------------------------- Gallery
-export async function addGalleryItem(url: string, caption: string): Promise<ActionState> {
+/** `where` is "gallery", "hero" or "room:<room type id>". */
+export async function addGalleryItem(url: string, caption: string, where: string): Promise<ActionState> {
   const ctx = await adminClient();
   if ("error" in ctx) return ctx.error;
+
+  const [placement, typeId] = where.split(":");
+  if (!["gallery", "hero", "room"].includes(placement)) return fail("Choose where the photo should show.");
+  const room_type_id = placement === "room" ? Number(typeId) : null;
+  if (placement === "room" && !Number.isInteger(room_type_id)) return fail("Choose which room type the photo is for.");
+
   const { data: last } = await ctx.db.from("gallery").select("sort").order("sort", { ascending: false }).limit(1);
-  const { error } = await ctx.db.from("gallery").insert({ url, caption: caption.trim() || null, sort: (last?.[0]?.sort ?? 0) + 1 });
-  if (error) return fail(explain(error, "The photo uploaded but couldn’t be added to the gallery."));
+  const { error } = await ctx.db
+    .from("gallery")
+    .insert({ url, caption: caption.trim() || null, sort: (last?.[0]?.sort ?? 0) + 1, placement, room_type_id });
+  if (error) {
+    return fail(
+      error.message.includes("placement")
+        ? "The photo uploaded, but the database isn’t ready for hero and room photos yet. Run migration 0004 in the Supabase SQL editor, then upload again."
+        : explain(error, "The photo uploaded but couldn’t be added to the site."),
+    );
+  }
   refresh("/admin/content");
   return done("Photo added.");
 }

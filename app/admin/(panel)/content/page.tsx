@@ -1,18 +1,20 @@
-import Image from "next/image";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { FaqEditor } from "@/components/admin/FaqEditor";
 import { GalleryUploader } from "@/components/admin/GalleryUploader";
+import { PhotoList } from "@/components/admin/PhotoList";
 import { LoadError, PageHeader } from "@/components/admin/ui";
-import { saveBanner, saveLocation, saveRules, updateGalleryItem } from "@/lib/admin/actions";
+import { saveBanner, saveLocation, saveRules } from "@/lib/admin/actions";
 import { getServerClient } from "@/lib/supabase/server";
 import type { GalleryItem } from "@/lib/types";
 
 export default async function ContentPage() {
   const db = await getServerClient();
-  const [contentRes, galleryRes] = await Promise.all([
+  const [contentRes, galleryRes, typesRes] = await Promise.all([
     db.from("content").select("key, value"),
-    db.from("gallery").select("id, url, caption, sort").order("sort").order("created_at"),
+    db.from("gallery").select("id, url, caption, sort, placement, room_type_id").order("sort").order("created_at"),
+    db.from("room_types").select("id, name, capacity").order("capacity", { ascending: false }),
   ]);
+  const roomTypes = (typesRes.data ?? []) as { id: number; name: string }[];
   const content = Object.fromEntries((contentRes.data ?? []).map((c) => [c.key, c.value])) as Record<string, any>;
   const gallery = (galleryRes.data ?? []) as GalleryItem[];
 
@@ -71,44 +73,44 @@ export default async function ContentPage() {
           </section>
 
           <section className="a-card">
-            <h2 className="a-h2">Gallery photos</h2>
-            <GalleryUploader />
+            <h2 className="a-h2">Photos</h2>
+            <p className="a-muted m-0 mb-4">
+              Upload photos for the top of the homepage, each room type’s card and the gallery. Until a spot has its
+              own uploads, the website shows its built-in photo there.
+            </p>
+            <GalleryUploader roomTypes={roomTypes} />
 
-            <h3 className="mb-2 mt-6 text-[15px] font-bold">Photos on the site</h3>
             {galleryRes.error ? (
-              <LoadError what="the gallery" />
-            ) : gallery.length === 0 ? (
-              <p className="a-muted m-0">No uploads yet, so the website is showing its four built-in photos. Your first upload replaces them.</p>
+              <div className="mt-6">
+                <LoadError what="the uploaded photos" />
+                <p className="a-muted m-0 mt-2">If you haven’t yet, run migration 0004 in the Supabase SQL editor.</p>
+              </div>
             ) : (
-              <ul className="m-0 flex list-none flex-col gap-3 p-0">
-                {gallery.map((g) => (
-                  <li key={g.id} className="flex flex-wrap gap-3 rounded-[10px] border border-line p-3">
-                    <div className="relative h-[84px] w-[112px] flex-none overflow-hidden rounded-lg bg-chip">
-                      <Image src={g.url} alt={g.caption ?? "Gallery photo"} fill sizes="112px" className="object-cover" />
-                    </div>
-                    <div className="min-w-[220px] flex-1">
-                      <ActionForm action={updateGalleryItem} submit="Save" inline variant="plain">
-                        <input type="hidden" name="id" value={g.id} />
-                        <div className="min-w-[140px] flex-1">
-                          <label htmlFor={`cap-${g.id}`} className="a-label">Caption</label>
-                          <input id={`cap-${g.id}`} name="caption" defaultValue={g.caption ?? ""} className="a-input" />
-                        </div>
-                        <div className="w-[84px]">
-                          <label htmlFor={`sort-${g.id}`} className="a-label">Order</label>
-                          <input id={`sort-${g.id}`} name="sort" type="number" defaultValue={g.sort} className="a-input" />
-                        </div>
-                      </ActionForm>
-                      <ActionForm action={updateGalleryItem} submit="Remove photo" pending="Removing…" variant="danger" confirm="Remove this photo from the website? This can’t be undone." className="mt-2">
-                        <input type="hidden" name="id" value={g.id} />
-                        <input type="hidden" name="url" value={g.url} />
-                        <input type="hidden" name="intent" value="delete" />
-                      </ActionForm>
-                    </div>
-                  </li>
+              <>
+                <PhotoList
+                  title="Top of the homepage"
+                  note="The large sliding photos. The first five in order are used."
+                  empty="No uploads yet. The website is showing its four built-in photos."
+                  photos={gallery.filter((g) => g.placement === "hero")}
+                />
+                {roomTypes.map((t) => (
+                  <PhotoList
+                    key={t.id}
+                    title={`${t.name} card`}
+                    note="Students can swipe through these when they pick this room type."
+                    empty="No uploads yet. The website is showing a built-in photo."
+                    photos={gallery.filter((g) => g.placement === "room" && g.room_type_id === t.id)}
+                  />
                 ))}
-              </ul>
+                <PhotoList
+                  title="“Have a look around” gallery"
+                  note="The first four form the large mosaic."
+                  empty="No uploads yet. The website is showing its four built-in photos."
+                  photos={gallery.filter((g) => g.placement === "gallery")}
+                />
+              </>
             )}
-            <p className="a-muted m-0 mt-3">Lower order numbers show first. The first four photos form the large mosaic on the homepage.</p>
+            <p className="a-muted m-0 mt-4">Lower order numbers show first.</p>
           </section>
         </div>
       )}

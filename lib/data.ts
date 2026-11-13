@@ -1,6 +1,6 @@
 import { getPublicClient } from "./supabase/public";
 import { DEFAULT_CONTACT, type Contact } from "./site";
-import type { Addon, GalleryItem, LocationContent, Plan, PlanPrices, RoomAvailability, RoomType, Session } from "./types";
+import type { Addon, GalleryItem, LocationContent, Photo, Plan, PlanPrices, RoomAvailability, RoomType, Session } from "./types";
 
 export type AddonWithPrice = Addon & { prices: PlanPrices };
 
@@ -14,6 +14,10 @@ export type HomeData = {
   addons: AddonWithPrice[];
   availability: RoomAvailability[];
   gallery: GalleryItem[];
+  /** Uploaded hero carousel photos. Empty means the site uses its bundled ones. */
+  heroPhotos: Photo[];
+  /** room_type_id -> uploaded photos for that room type's card. */
+  roomPhotos: Record<number, Photo[]>;
   contact: Contact;
   holdMinutes: number;
   location: LocationContent;
@@ -28,6 +32,8 @@ const EMPTY: Omit<HomeData, "state"> = {
   addons: [],
   availability: [],
   gallery: [],
+  heroPhotos: [],
+  roomPhotos: {},
   contact: DEFAULT_CONTACT,
   holdMinutes: 15,
   location: {},
@@ -45,7 +51,7 @@ export async function getHomeData(): Promise<HomeData> {
       db.from("room_types").select("id, name, capacity, description, sort"),
       db.from("addons").select("id, name, description, active").eq("active", true).order("name"),
       db.from("room_availability").select("*").order("room_number"),
-      db.from("gallery").select("id, url, caption, sort").order("sort").order("created_at"),
+      db.from("gallery").select("id, url, caption, sort, placement, room_type_id").order("sort").order("created_at"),
       db.from("settings").select("key, value").in("key", ["contact", "hold"]),
       db.from("content").select("key, value").in("key", ["location", "banner"]),
     ]);
@@ -54,6 +60,13 @@ export async function getHomeData(): Promise<HomeData> {
     if (failed?.error) throw failed.error;
 
     const session = (sessionRes.data as Session | null) ?? null;
+
+    const photos = (galleryRes.data ?? []) as GalleryItem[];
+    const toPhoto = (g: GalleryItem, fallbackAlt: string): Photo => ({ src: g.url, alt: g.caption ?? fallbackAlt, caption: g.caption });
+    const roomPhotos: Record<number, Photo[]> = {};
+    for (const g of photos) {
+      if (g.placement === "room" && g.room_type_id != null) (roomPhotos[g.room_type_id] ??= []).push(toPhoto(g, "Inside the room"));
+    }
 
     const roomPrices: Record<number, PlanPrices> = {};
     const addonPrices: Record<string, PlanPrices> = {};
@@ -80,7 +93,9 @@ export async function getHomeData(): Promise<HomeData> {
       roomPrices,
       addons: ((addonsRes.data ?? []) as Addon[]).map((a) => ({ ...a, prices: addonPrices[a.id] ?? {} })),
       availability: (availRes.data ?? []) as RoomAvailability[],
-      gallery: (galleryRes.data ?? []) as GalleryItem[],
+      gallery: photos.filter((g) => g.placement === "gallery"),
+      heroPhotos: photos.filter((g) => g.placement === "hero").slice(0, 5).map((g) => toPhoto(g, "Mau Lodge")),
+      roomPhotos,
       contact,
       holdMinutes: Number((settings.hold as { minutes?: number } | undefined)?.minutes ?? 15),
       location: (content.location as LocationContent | undefined) ?? {},

@@ -6,9 +6,11 @@ import Link from "next/link";
 import { MOTION_OK, gsap, useGSAP } from "@/lib/gsap";
 import { PinIcon } from "@/components/ui/icons";
 import { MagnetButton } from "@/components/ui/MagnetButton";
+import type { Photo } from "@/lib/types";
 import { BedsOpenBadge } from "./BedsOpenBadge";
 
-const SLIDES = [
+// Bundled photos, used until the caretaker uploads hero photos in the admin.
+const FALLBACK_SLIDES = [
   { src: "/images/building.jpg", alt: "The Mau Lodge building", label: "The building" },
   { src: "/images/lounge.jpg", alt: "The shared lounge", label: "Lounge" },
   { src: "/images/bedroom.jpg", alt: "A furnished bedroom", label: "Bedroom" },
@@ -17,7 +19,12 @@ const SLIDES = [
 const HOLD = 6; // seconds each photo stays up
 const TITLE = "A room worth coming home to.";
 
-export function Hero({ bookingsOpen, banner }: { bookingsOpen: boolean; banner: string | null }) {
+export function Hero({ bookingsOpen, banner, photos }: { bookingsOpen: boolean; banner: string | null; photos: Photo[] }) {
+  // The caption doubles as the short label under the progress bar.
+  const SLIDES =
+    photos.length > 0
+      ? photos.map((p, i) => ({ src: p.src, alt: p.alt, label: p.caption ?? `Photo ${i + 1}` }))
+      : FALLBACK_SLIDES;
   const root = useRef<HTMLElement>(null);
   const [current, setCurrent] = useState(0);
   // Replaced by the animated version when motion is allowed.
@@ -102,7 +109,7 @@ export function Hero({ bookingsOpen, banner }: { bookingsOpen: boolean; banner: 
         };
       });
     },
-    { scope: root },
+    { scope: root, dependencies: [SLIDES.map((s) => s.src).join("|")], revertOnUpdate: true },
   );
 
   return (
@@ -125,6 +132,7 @@ export function Hero({ bookingsOpen, banner }: { bookingsOpen: boolean; banner: 
               alt={s.alt}
               fill
               priority={i === 0}
+              quality={85}
               sizes="100vw"
               className="origin-[60%_50%] object-cover"
             />
@@ -197,11 +205,11 @@ export function Hero({ bookingsOpen, banner }: { bookingsOpen: boolean; banner: 
                 aria-current={i === current}
                 aria-label={`Show photo: ${s.label}`}
                 onClick={() => goRef.current(i)}
-                className={`flex min-h-11 w-[110px] cursor-pointer flex-col justify-center gap-2.5 border-0 bg-transparent py-2.5 text-left text-sm font-medium max-[900px]:w-auto max-[900px]:flex-1 max-[900px]:text-[13px] ${
+                className={`flex min-h-11 w-[110px] cursor-pointer flex-col justify-center gap-2.5 border-0 bg-transparent py-2.5 text-left text-sm font-medium max-[900px]:w-auto max-[900px]:min-w-0 max-[900px]:flex-1 max-[900px]:text-[13px] ${
                   i === current ? "text-white" : "text-[#BFD0F5]"
                 }`}
               >
-                {s.label}
+                <span className="block truncate">{s.label}</span>
                 <span className="block h-0.5 overflow-hidden rounded-sm bg-white/25">
                   <span
                     data-fill
